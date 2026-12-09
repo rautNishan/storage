@@ -1,12 +1,16 @@
 package storage
 
-import "fmt"
+import (
+	"encoding/binary"
+	"fmt"
+)
 
 // Reference: https://www.postgresql.org/docs/current/storage-page-layout.html
 const PageSize = 8192
 const PageVersion = 1
 const HeaderSize = 24
 const LinePointerSize = 4
+const LPNormal = 1
 
 // 24 bytes
 type Header struct {
@@ -46,8 +50,12 @@ func GetNewPage() *Page {
 
 func (p *Page) AddTuple(data []byte) error {
 	if p.fitsInPage(len(data)) {
-		return fmt.Errorf("Cannot fit in the page")
+		return fmt.Errorf("Cannot fit in the page") //Needs to create a new page if it does not fit
 	}
+	p.writeLinePointer(len(data))
+	p.Header.Upper -= uint16(len(data))
+	p.Header.Lower += uint16(p.Header.Lower + 4)
+	p.flush()
 	return nil
 }
 
@@ -58,4 +66,76 @@ func (p *Page) GetTuple(slot int) {
 func (p *Page) fitsInPage(size int) bool {
 	free := p.Header.Upper - p.Header.Lower
 	return size+LinePointerSize <= int(free)
+}
+
+// 4 bytes: offset 15bit | flags 2bit | lenght 15bit
+func (p *Page) writeLinePointer(size int) {
+	var linePointer LinePointer = 0
+
+	//Offset (Where new data will start from which means the start of the free space)
+	linePointer = linePointer | LinePointer(p.Header.Upper) // (Initial 0 | 8182) (Position 0 byte to 14 bytes)
+	/*
+		bp:31.20 19 18 17 16 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0 (Where bp is the byte position till 31)
+		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		lp   | 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0|
+		8182 | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		OR → | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		                             └────────────── offset (position 0–14) ┘
+	*/
+
+	status := LinePointer(LPNormal)
+	status = status << 15
+	/*
+		bp:31 20 19 18 17 16 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
+		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		1<<15| 0| 0| 0| 0| 0| 1| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0|
+		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		                      ↑
+		               moved 15 places
+	*/
+
+	linePointer = (linePointer) | status
+
+	/*
+		bp:31 20 19 18 17 16 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
+		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		lp   | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+		1<<15| 0| 0| 0| 0| 0| 1| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0|
+		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		OR → | 0| 0| 0| 0| 0| 1| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		                   └─┬─┘└──────────── offset (unchanged) ───────────┘
+		                   status
+	*/
+
+	linePointer = linePointer | LinePointer(size)<<17
+	// For this lets assume size is 10
+	/*
+		bp:31   20 19 18 17 16 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
+			     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		10<<17   | 1| 0| 1| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0|
+			     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+
+		bp:31  20 19 18 17 16 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
+			   +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		lp     | 0| 0| 0| 0| 0| 1| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+		10<<17 | 1| 0| 1| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0|
+				+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+		OR →    | 1| 0| 1| 0| 0| 1| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+				+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+				└─ length ─┘└status┘└──────────── offset ──────────────────────┘
+				(17–31)    (15–16)              (0–14)
+	*/
+
+	place := p.Data[int(p.Header.Lower) : int(p.Header.Lower)-HeaderSize+LinePointerSize] //Why minus because we have (Data [PageSize - 24]byte)
+	// Split the 32-bit number into 4 bytes and store them,
+	// smallest byte first (little-endian).
+	binary.LittleEndian.PutUint32(place, uint32(linePointer))
+}
+
+// Write the whole page in disk
+func (p *Page) flush() {
+
 }
