@@ -2,7 +2,7 @@ package storage
 
 import (
 	"encoding/binary"
-	"fmt"
+	"errors"
 )
 
 // Reference: https://www.postgresql.org/docs/current/storage-page-layout.html
@@ -48,15 +48,24 @@ func GetNewPage() *Page {
 	}
 }
 
-func (p *Page) AddTuple(data []byte) error {
+var ErroPageFull = errors.New("Page is full")
+
+func (p *Page) AddTuple(data []byte) (int, error) {
 	if p.fitsInPage(len(data)) {
-		return fmt.Errorf("Cannot fit in the page") //Needs to create a new page if it does not fit
+		return 0, ErroPageFull //Needs to create a new page if it does not fit
 	}
-	p.writeLinePointer(len(data))
+
+	offset := int(p.Header.Upper) - len(data)
+
+	copy(p.Data[offset-HeaderSize:], data)
+	p.writeLinePointer(offset, len(data))
+
+	//Slot number = which line pointer this is (0, 1, 2, ...).
+	slot := (int(p.Header.Lower) - HeaderSize) / LinePointerSize
 	p.Header.Upper -= uint16(len(data))
 	p.Header.Lower += uint16(p.Header.Lower + 4)
-	p.flush()
-	return nil
+
+	return slot, nil
 }
 
 func (p *Page) GetTuple(slot int) {
@@ -69,11 +78,11 @@ func (p *Page) fitsInPage(size int) bool {
 }
 
 // 4 bytes: offset 15bit | flags 2bit | lenght 15bit
-func (p *Page) writeLinePointer(size int) {
+func (p *Page) writeLinePointer(offset, size int) {
 	var linePointer LinePointer = 0
 
 	//Offset (Where new data will start from which means the start of the free space)
-	linePointer = linePointer | LinePointer(p.Header.Upper) // (Initial 0 | 8182) (Position 0 byte to 14 bytes)
+	linePointer = linePointer | LinePointer(offset)
 	/*
 		bp:31.20 19 18 17 16 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0 (Where bp is the byte position till 31)
 		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
