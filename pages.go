@@ -56,7 +56,6 @@ func (p *Page) AddTuple(data []byte) (int, error) {
 	}
 
 	offset := int(p.Header.Upper) - len(data)
-
 	copy(p.Data[offset-HeaderSize:], data)
 	p.writeLinePointer(offset, len(data))
 
@@ -74,22 +73,21 @@ func (p *Page) GetTuple(slot int) {
 
 func (p *Page) fitsInPage(size int) bool {
 	free := p.Header.Upper - p.Header.Lower
-	return size+LinePointerSize <= int(free)
+	return size+LinePointerSize >= int(free)
 }
 
 // 4 bytes: offset 15bit | flags 2bit | lenght 15bit
 func (p *Page) writeLinePointer(offset, size int) {
 	var linePointer LinePointer = 0
-
 	//Offset (Where new data will start from which means the start of the free space)
 	linePointer = linePointer | LinePointer(offset)
 	/*
-		bp:31.20 19 18 17 16 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0 (Where bp is the byte position till 31)
+		bp:31.20 19 18 17 16 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0 (Where bp is the bit position till 31)
 		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
 		lp   | 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0|
-		8182 | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+		8184 | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 0| 0|
 		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
-		OR → | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+		OR → | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 0| 0|
 		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
 		                             └────────────── offset (position 0–14) ┘
 	*/
@@ -106,14 +104,13 @@ func (p *Page) writeLinePointer(offset, size int) {
 	*/
 
 	linePointer = (linePointer) | status
-
 	/*
 		bp:31 20 19 18 17 16 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
 		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
-		lp   | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+		lp   | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 0| 0|
 		1<<15| 0| 0| 0| 0| 0| 1| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0|
 		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
-		OR → | 0| 0| 0| 0| 0| 1| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 1| 1| 0|
+		OR → | 0| 0| 0| 0| 0| 1| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 0| 0|
 		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
 		                   └─┬─┘└──────────── offset (unchanged) ───────────┘
 		                   status
@@ -138,7 +135,7 @@ func (p *Page) writeLinePointer(offset, size int) {
 				(17–31)    (15–16)              (0–14)
 	*/
 
-	place := p.Data[int(p.Header.Lower) : int(p.Header.Lower)-HeaderSize+LinePointerSize] //Why minus because we have (Data [PageSize - 24]byte)
+	place := p.Data[p.Header.Lower-HeaderSize : p.Header.Lower-HeaderSize+LinePointerSize] //Why minus because we have (Data [PageSize - 24]byte)
 	// Split the 32-bit number into 4 bytes and store them,
 	// smallest byte first (little-endian).
 	binary.LittleEndian.PutUint32(place, uint32(linePointer))
