@@ -1,0 +1,14 @@
+#!/bin/sh
+# Fast checks on every commit: formatting and vet.
+set -e
+UNFORMATTED=$(gofmt -l .)
+if [ -n "$UNFORMATTED" ]; then
+  echo "❌ These files are not gofmt'd (run: gofmt -w .):"
+  echo "$UNFORMATTED"
+  exit 1
+fi
+if ! go vet ./...; then
+  echo "❌ go vet found problems."
+  exit 1
+fi
+echo "✅ gofmt and go vet OK."
