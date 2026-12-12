@@ -62,8 +62,7 @@ func (p *Page) AddTuple(data []byte) (int, error) {
 	//Slot number = which line pointer this is (0, 1, 2, ...).
 	slot := (int(p.Header.Lower) - HeaderSize) / LinePointerSize
 	p.Header.Upper -= uint16(len(data))
-	p.Header.Lower += uint16(p.Header.Lower + 4)
-
+	p.Header.Lower += uint16(4)
 	return slot, nil
 }
 
@@ -73,7 +72,7 @@ func (p *Page) GetTuple(slot int) {
 
 func (p *Page) fitsInPage(size int) bool {
 	free := p.Header.Upper - p.Header.Lower
-	return size+LinePointerSize >= int(free)
+	return size+LinePointerSize > int(free)
 }
 
 // 4 bytes: offset 15bit | flags 2bit | lenght 15bit
