@@ -3,6 +3,9 @@ package storage
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
+	"os"
+	"unsafe"
 )
 
 // Reference: https://www.postgresql.org/docs/current/storage-page-layout.html
@@ -32,6 +35,10 @@ type Page struct {
 	Header Header
 	Data   [PageSize - 24]byte //This data contains line pointers + free space + tuples
 }
+
+// Compile-time check: fails to build if Page is not exactly PageSize bytes
+// (catches padding or a wrong Data length). Do not remove.
+var _ [PageSize]byte = [unsafe.Sizeof(Page{})]byte{}
 
 func GetNewPage() *Page {
 	return &Page{
@@ -63,11 +70,21 @@ func (p *Page) AddTuple(data []byte) (int, error) {
 	slot := (int(p.Header.Lower) - HeaderSize) / LinePointerSize
 	p.Header.Upper -= uint16(len(data))
 	p.Header.Lower += uint16(4)
+	p.flush("../data/base/1")
 	return slot, nil
 }
 
-func (p *Page) GetTuple(slot int) {
-
+func (p *Page) GetTuple(slot int) ([]byte, error) {
+	data, err := os.ReadFile("../data/base/1")
+	if err != nil {
+		return nil, err
+	}
+	// fmt.Printf("This is data: %v", data)
+	page := new(Page)
+	fmt.Printf("This is bytes: %v\n", page.Bytes())
+	copy(page.Bytes(), data)
+	// fmt.Printf("This is page: %v\n", page)
+	return nil, nil
 }
 
 func (p *Page) fitsInPage(size int) bool {
@@ -140,7 +157,20 @@ func (p *Page) writeLinePointer(offset, size int) {
 	binary.LittleEndian.PutUint32(place, uint32(linePointer))
 }
 
-// Write the whole page in disk
-func (p *Page) flush() {
+// WARNING: this uses unsafe to view the Page struct's in-memory layout as
+// bytes. What you get is exactly how the CPU stores the struct, not a
+// defined on-disk format.
+func (p *Page) Bytes() []byte {
+	return unsafe.Slice((*byte)(unsafe.Pointer(p)), PageSize)
+}
 
+// Write the whole page in disk
+func (p *Page) flush(path string) error {
+	data := p.Bytes()
+	fmt.Printf("Size of data: %d\n", len(data))
+	err := os.WriteFile(path, data, 1)
+	if err != nil {
+		return err
+	}
+	return nil
 }
