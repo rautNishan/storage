@@ -168,6 +168,7 @@ func (p *Page) Bytes() []byte {
 func (p *Page) flush(path string) error {
 	data := p.Bytes()
 	fmt.Printf("Size of data: %d\n", len(data))
+	//If it is greater than one GB need to create new file
 	err := os.WriteFile(path, data, 1)
 	if err != nil {
 		return err
