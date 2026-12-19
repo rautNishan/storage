@@ -2,7 +2,7 @@
 package storage
 
 import (
-	"github.com/rautNishan/storage/internal/catalog"
+	"github.com/rautNishan/storage/internal"
 	"github.com/rautNishan/storage/internal/table"
 )
 
@@ -10,16 +10,16 @@ import (
 // without importing the internal packages.
 type (
 	Table         = table.Table
-	ColType       = catalog.ColType
-	Column        = catalog.Column
-	TableMetaData = catalog.TableMetaData
+	ColType       = internal.ColType
+	Column        = internal.Column
+	TableMetaData = internal.TableMetaData
 )
 
 const (
-	TypeInt32 = catalog.TypeInt32
-	TypeInt64 = catalog.TypeInt64
-	TypeText  = catalog.TypeText
-	TypeBool  = catalog.TypeBool
+	TypeInt32 = internal.TypeInt32
+	TypeInt64 = internal.TypeInt64
+	TypeText  = internal.TypeText
+	TypeBool  = internal.TypeBool
 )
 
 func GetTable(tableName string) *Table {
