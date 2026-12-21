@@ -70,12 +70,12 @@ func (p *Page) AddTuple(data []byte) (int, error) {
 	slot := (int(p.Header.Lower) - HeaderSize) / LinePointerSize
 	p.Header.Upper -= uint16(len(data))
 	p.Header.Lower += uint16(4)
-	p.flush("../data/base/1")
+	// p.flush(path)
 	return slot, nil
 }
 
-func (p *Page) GetTuple(slot int) ([]byte, error) {
-	data, err := os.ReadFile("../data/base/1")
+func (p *Page) GetTuple(path string, slot int) ([]byte, error) {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -165,13 +165,15 @@ func (p *Page) Bytes() []byte {
 }
 
 // Write the whole page in disk
-func (p *Page) flush(path string) error {
-	data := p.Bytes()
-	fmt.Printf("Size of data: %d\n", len(data))
-	//If it is greater than one GB need to create new file
-	err := os.WriteFile(path, data, 1)
-	if err != nil {
-		return err
-	}
-	return nil
-}
+//Need to work on this
+// func (p *Page) flush(path string) error {
+// 	data := p.Bytes()
+// 	fmt.Printf("Size of data: %d\n", len(data))
+// 	//If it is greater than one GB need to create new file
+// 	err := os.WriteFile(path, data, 0644)
+// 	if err != nil {
+// 		fmt.Printf("Error while flushing in disk: %v\n", err)
+// 		return err
+// 	}
+// 	return nil
+// }

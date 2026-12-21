@@ -36,6 +36,8 @@ var PgClassMeta = internal.TableMetaData{
 	Columns: []internal.Column{
 		{Type: internal.TypeInt32, Name: "oid"},
 		{Type: internal.TypeText, Name: "relname"},
+		{Type: internal.TypeInt32, Name: "relfilenode"},
+		{Type: internal.TypeText, Name: "relkind"},
 	},
 }
 
@@ -113,10 +115,9 @@ func Bootstrap(dataDir string) error {
 
 	// c) Build the self-describing rows, encoding them with the hard-coded metadata.
 	var classRows, attrRows [][]byte
-	fmt.Printf("This is bootstrapcatalogs: %v\n", bootstrapCatalogs)
 	for _, c := range bootstrapCatalogs {
 		// One pg_class row per catalog: (oid, relname).
-		row, err := encodeRow(PgClassMeta, []any{int32(c.Oid), c.Meta.Name})
+		row, err := encodeRow(PgClassMeta, []any{int32(c.Oid), c.Meta.Name, int32(c.Oid), "t"})
 		if err != nil {
 			return fmt.Errorf("bootstrap: pg_class row for %s: %w", c.Meta.Name, err)
 		}

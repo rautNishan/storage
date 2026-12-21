@@ -28,6 +28,7 @@ func encodeRow(meta internal.TableMetaData, values []any) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %d values for %d columns", ErrBadRow, len(values), len(meta.Columns))
 	}
 	buf := binary.LittleEndian.AppendUint16(nil, uint16(len(values)))
+	//[2byte] inside buffer contains len of values
 	for i, col := range meta.Columns {
 		ok := false
 		switch col.Type {
