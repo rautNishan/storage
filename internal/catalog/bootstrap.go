@@ -70,13 +70,10 @@ func RelationPath(dataDir string, dbOid, relOid uint32) string {
 // runs Bootstrap first. A directory that is non-empty but has no pg_control is
 // a half-finished bootstrap, and Bootstrap refuses it.
 func Open(dataDir string) (ControlFile, error) {
-	fmt.Printf("Inside Open finction call\n")
 	cf, err := readControlFile(dataDir)
 	if err == nil {
 		return cf, nil
 	}
-	fmt.Printf("This is cf: %v\n", cf)
-	fmt.Printf("Error of: %T\n", err)
 	if !errors.Is(err, fs.ErrNotExist) {
 		return ControlFile{}, err
 	}
@@ -95,10 +92,8 @@ func Bootstrap(dataDir string) error {
 	// Like initdb, refuse any directory that already has something in it.
 	entries, err := os.ReadDir(dataDir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		fmt.Printf("This is error type: %T \n", err)
 		return err
 	}
-	fmt.Printf("This is error type: %T \n", err)
 	if len(entries) > 0 {
 		return fmt.Errorf("bootstrap: data directory %q is not empty but has no %s; remove it and retry", dataDir, controlFileName)
 	}

@@ -70,13 +70,10 @@ func writeControlFile(dataDir string, cf ControlFile) error {
 var ErrBadControlFile = errors.New("invalid pg_control file")
 
 func readControlFile(dataDir string) (ControlFile, error) {
-	fmt.Printf("Inside read control file\n")
 	data, err := os.ReadFile(controlPath(dataDir))
 	if err != nil {
-		fmt.Printf("This is error: %v\n", err)
 		return ControlFile{}, err // caller checks fs.ErrNotExist
 	}
-	fmt.Printf("This is data: %v\n", data)
 	if len(data) != controlSize {
 		return ControlFile{}, fmt.Errorf("%w: size %d, want %d", ErrBadControlFile, len(data), controlSize)
 	}
