@@ -81,8 +81,8 @@ func TestBootstrap_PgClassDescribesCatalogs(t *testing.T) {
 
 	got := readRelationRows(t, RelationPath(dir, BootstrapDbOid, PgClassOid), PgClassMeta)
 	want := [][]any{
-		{int32(1259), "pg_class"},
-		{int32(1249), "pg_attribute"},
+		{int32(1259), "pg_class", int32(1259), "t"},
+		{int32(1249), "pg_attribute", int32(1249), "t"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("pg_class rows = %v, want %v", got, want)
