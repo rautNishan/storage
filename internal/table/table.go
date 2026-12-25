@@ -29,3 +29,7 @@ func locatePage(pageNumber int) (fileNumber int, offset int64) {
 	offset = int64(pageInFile * page.PageSize)
 	return filesNumber, offset
 }
+
+func CreateNewTable() {
+
+}

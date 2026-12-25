@@ -112,7 +112,7 @@ func Bootstrap(dataDir string) error {
 	var classRows, attrRows [][]byte
 	for _, c := range bootstrapCatalogs {
 		// One pg_class row per catalog: (oid, relname).
-		row, err := encodeRow(PgClassMeta, []any{int32(c.Oid), c.Meta.Name, int32(c.Oid), "t"})
+		row, err := encodeRow(PgClassMeta, []any{int32(c.Oid), c.Meta.Name, int32(c.Oid), "r"})
 		if err != nil {
 			return fmt.Errorf("bootstrap: pg_class row for %s: %w", c.Meta.Name, err)
 		}

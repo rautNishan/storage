@@ -18,3 +18,7 @@ type TableMetaData struct {
 	Name    string
 	Columns []Column
 }
+
+func GetFlagFromLinePointer(lp []byte) {
+
+}

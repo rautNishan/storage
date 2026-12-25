@@ -13,4 +13,6 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Printf("ready: version=%d nextOid=%d\n", cf.Version, cf.NextOid)
+	rows, _ := catalog.ReadPGClass(catalog.RelationPath("data", uint32(1), uint32(1259)))
+	fmt.Printf("These are rows: %v\n", rows)
 }

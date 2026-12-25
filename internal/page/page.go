@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"os"
 	"unsafe"
 )
 
@@ -33,7 +32,7 @@ type LinePointer uint32
 // 8kb
 type Page struct {
 	Header Header
-	Data   [PageSize - 24]byte //This data contains line pointers + free space + tuples
+	Data   [PageSize - HeaderSize]byte //This data contains line pointers + free space + tuples
 }
 
 // Compile-time check: fails to build if Page is not exactly PageSize bytes
@@ -75,17 +74,31 @@ func (p *Page) AddTuple(data []byte) (int, error) {
 	return slot, nil
 }
 
-func (p *Page) GetTuple(path string, slot int) ([]byte, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
+func (p *Page) GetTuple(slot int) ([]byte, error) {
+	slots := (int(p.Header.Lower) - HeaderSize) / LinePointerSize
+	if slot < 0 || slot >= slots {
+		return nil, fmt.Errorf("slot %d out of range, page has %d", slot, slots)
 	}
-	// fmt.Printf("This is data: %v", data)
-	page := new(Page)
-	fmt.Printf("This is bytes: %v\n", page.Bytes())
-	copy(page.Bytes(), data)
-	// fmt.Printf("This is page: %v\n", page)
-	return nil, nil
+	pos := LinePointerSize * slot
+	linePointer := p.Data[pos : pos+LinePointerSize]
+	offset, flag, length := p.getLinePointerValues(binary.NativeEndian.Uint32(linePointer))
+	if flag != LPNormal {
+		return nil, fmt.Errorf("slot %d is not in use", slot)
+	}
+	fmt.Printf("This is len: %d flag: %d offset: %d \n", length, flag, offset)
+	start := int(offset) - HeaderSize
+	end := start + int(length)
+	if start < 0 || end > len(p.Data) {
+		return nil, fmt.Errorf("slot %d has a bad line pointer\n", slot)
+	}
+	return p.Data[start:end], nil
+}
+
+func (p *Page) getLinePointerValues(lp uint32) (offset, flag, length uint16) {
+	offset = uint16(lp & 0x7FFF)    // low 15 bits
+	flag = uint16((lp >> 15) & 0x3) // next 2 bits
+	length = uint16(lp >> 17)       // top 15 bits
+	return offset, flag, length
 }
 
 func (p *Page) fitsInPage(size int) bool {
@@ -127,7 +140,7 @@ func (p *Page) writeLinePointer(offset, size int) {
 		lp   | 0| 0| 0| 0| 0| 0| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 0| 0|
 		1<<15| 0| 0| 0| 0| 0| 1| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0| 0|
 		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
-		OR → | 0| 0| 0| 0| 0| 1| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 0| 0|
+		OR → | 0| 0| 0| 0| 0| x1| 0| 0| 1| 1| 1| 1| 1| 1| 1| 1| 1| 1| 0| 0| 0|
 		     +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
 		                   └─┬─┘└──────────── offset (unchanged) ───────────┘
 		                   status
