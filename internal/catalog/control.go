@@ -36,10 +36,10 @@ func controlPath(dataDir string) string {
 
 func (cf ControlFile) encode() []byte {
 	buf := make([]byte, 0, controlSize)
-	buf = binary.LittleEndian.AppendUint32(buf, controlMagic)
-	buf = binary.LittleEndian.AppendUint32(buf, cf.Version)
-	buf = binary.LittleEndian.AppendUint32(buf, cf.NextOid)
-	return binary.LittleEndian.AppendUint32(buf, crc32.ChecksumIEEE(buf))
+	buf = binary.NativeEndian.AppendUint32(buf, controlMagic)
+	buf = binary.NativeEndian.AppendUint32(buf, cf.Version)
+	buf = binary.NativeEndian.AppendUint32(buf, cf.NextOid)
+	return binary.NativeEndian.AppendUint32(buf, crc32.ChecksumIEEE(buf))
 }
 
 // writeControlFile replaces pg_control atomically: write a temp file, fsync it,
@@ -77,15 +77,15 @@ func readControlFile(dataDir string) (ControlFile, error) {
 	if len(data) != controlSize {
 		return ControlFile{}, fmt.Errorf("%w: size %d, want %d", ErrBadControlFile, len(data), controlSize)
 	}
-	if binary.LittleEndian.Uint32(data[0:4]) != controlMagic {
+	if binary.NativeEndian.Uint32(data[0:4]) != controlMagic {
 		return ControlFile{}, fmt.Errorf("%w: bad magic", ErrBadControlFile)
 	}
-	if got, want := binary.LittleEndian.Uint32(data[12:16]), crc32.ChecksumIEEE(data[:12]); got != want {
+	if got, want := binary.NativeEndian.Uint32(data[12:16]), crc32.ChecksumIEEE(data[:12]); got != want {
 		return ControlFile{}, fmt.Errorf("%w: checksum mismatch", ErrBadControlFile)
 	}
 	cf := ControlFile{
-		Version: binary.LittleEndian.Uint32(data[4:8]),
-		NextOid: binary.LittleEndian.Uint32(data[8:12]),
+		Version: binary.NativeEndian.Uint32(data[4:8]),
+		NextOid: binary.NativeEndian.Uint32(data[8:12]),
 	}
 	if cf.Version != ControlVersion {
 		return ControlFile{}, fmt.Errorf("%w: format version %d, this build supports %d", ErrBadControlFile, cf.Version, ControlVersion)

@@ -28,7 +28,7 @@ func decodeLP(raw uint32) decodedLP {
 func readLP(t *testing.T, p *Page, slot int) decodedLP {
 	t.Helper()
 	start := slot * LinePointerSize // index into p.Data, which already excludes the header
-	return decodeLP(binary.LittleEndian.Uint32(p.Data[start : start+LinePointerSize]))
+	return decodeLP(binary.NativeEndian.Uint32(p.Data[start : start+LinePointerSize]))
 }
 
 // tupleBytes returns the tuple bytes a line pointer points at.
@@ -55,7 +55,7 @@ func TestWriteLinePointer_Encoding(t *testing.T) {
 			p := GetNewPage()
 			p.writeLinePointer(tc.offset, tc.size)
 
-			raw := binary.LittleEndian.Uint32(p.Data[0:4])
+			raw := binary.NativeEndian.Uint32(p.Data[0:4])
 			want := uint32(tc.offset) | uint32(LPNormal)<<15 | uint32(tc.size)<<17
 			if raw != want {
 				t.Fatalf("raw line pointer = %#08x (%032b), want %#08x (%032b)", raw, raw, want, want)
@@ -75,7 +75,7 @@ func TestWriteLinePointer_Encoding(t *testing.T) {
 	}
 }
 
-func TestWriteLinePointer_LittleEndianBytes(t *testing.T) {
+func TestWriteLinePointer_NativeEndianBytes(t *testing.T) {
 	p := GetNewPage()
 	p.writeLinePointer(8182, 10)
 

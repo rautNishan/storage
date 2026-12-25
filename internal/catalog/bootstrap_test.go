@@ -33,7 +33,7 @@ func readRelationRows(t *testing.T, path string, meta internal.TableMetaData) []
 
 		nslots := (int(p.Header.Lower) - page.HeaderSize) / page.LinePointerSize
 		for slot := range nslots {
-			lp := binary.LittleEndian.Uint32(p.Data[slot*page.LinePointerSize:])
+			lp := binary.NativeEndian.Uint32(p.Data[slot*page.LinePointerSize:])
 			offset, length := int(lp&0x7FFF), int(lp>>17)
 			tuple := p.Data[offset-page.HeaderSize : offset-page.HeaderSize+length]
 

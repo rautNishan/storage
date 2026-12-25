@@ -4,7 +4,7 @@ package catalog
 // turn a row of values into bytes, and that package doesn't exist yet.
 // When you build step 3, replace encodeRow/decodeRow with it.
 //
-// Row layout (little-endian, no NULL support yet):
+// Row layout (native byte order, no NULL support yet):
 //
 //	natts uint16              number of columns
 //	then each column in order:
@@ -27,20 +27,19 @@ func encodeRow(meta internal.TableMetaData, values []any) ([]byte, error) {
 	if len(values) != len(meta.Columns) {
 		return nil, fmt.Errorf("%w: %d values for %d columns", ErrBadRow, len(values), len(meta.Columns))
 	}
-	buf := binary.LittleEndian.AppendUint16(nil, uint16(len(values)))
-	//[2byte] inside buffer contains len of values
+	buf := binary.NativeEndian.AppendUint16(nil, uint16(len(values)))
 	for i, col := range meta.Columns {
 		ok := false
 		switch col.Type {
 		case internal.TypeInt32:
 			var v int32
 			if v, ok = values[i].(int32); ok {
-				buf = binary.LittleEndian.AppendUint32(buf, uint32(v))
+				buf = binary.NativeEndian.AppendUint32(buf, uint32(v))
 			}
 		case internal.TypeInt64:
 			var v int64
 			if v, ok = values[i].(int64); ok {
-				buf = binary.LittleEndian.AppendUint64(buf, uint64(v))
+				buf = binary.NativeEndian.AppendUint64(buf, uint64(v))
 			}
 		case internal.TypeBool:
 			var v bool
@@ -54,7 +53,7 @@ func encodeRow(meta internal.TableMetaData, values []any) ([]byte, error) {
 		case internal.TypeText:
 			var v string
 			if v, ok = values[i].(string); ok {
-				buf = binary.LittleEndian.AppendUint32(buf, uint32(len(v)))
+				buf = binary.NativeEndian.AppendUint32(buf, uint32(len(v)))
 				buf = append(buf, v...)
 			}
 		default:
@@ -82,7 +81,7 @@ func decodeRow(meta internal.TableMetaData, data []byte) ([]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if n := int(binary.LittleEndian.Uint16(b)); n != len(meta.Columns) {
+	if n := int(binary.NativeEndian.Uint16(b)); n != len(meta.Columns) {
 		return nil, fmt.Errorf("%w: row has %d columns, %s has %d", ErrBadRow, n, meta.Name, len(meta.Columns))
 	}
 
@@ -91,11 +90,11 @@ func decodeRow(meta internal.TableMetaData, data []byte) ([]any, error) {
 		switch col.Type {
 		case internal.TypeInt32:
 			if b, err = take(4); err == nil {
-				values[i] = int32(binary.LittleEndian.Uint32(b))
+				values[i] = int32(binary.NativeEndian.Uint32(b))
 			}
 		case internal.TypeInt64:
 			if b, err = take(8); err == nil {
-				values[i] = int64(binary.LittleEndian.Uint64(b))
+				values[i] = int64(binary.NativeEndian.Uint64(b))
 			}
 		case internal.TypeBool:
 			if b, err = take(1); err == nil {
@@ -103,7 +102,7 @@ func decodeRow(meta internal.TableMetaData, data []byte) ([]any, error) {
 			}
 		case internal.TypeText:
 			if b, err = take(4); err == nil {
-				if b, err = take(int(binary.LittleEndian.Uint32(b))); err == nil {
+				if b, err = take(int(binary.NativeEndian.Uint32(b))); err == nil {
 					values[i] = string(b)
 				}
 			}

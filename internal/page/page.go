@@ -57,6 +57,7 @@ func GetNewPage() *Page {
 
 var ErroPageFull = errors.New("Page is full")
 
+// In memory
 func (p *Page) AddTuple(data []byte) (int, error) {
 	if p.fitsInPage(len(data)) {
 		return 0, ErroPageFull //Needs to create a new page if it does not fit
@@ -153,8 +154,8 @@ func (p *Page) writeLinePointer(offset, size int) {
 
 	place := p.Data[p.Header.Lower-HeaderSize : p.Header.Lower-HeaderSize+LinePointerSize] //Why minus because we have (Data [PageSize - 24]byte)
 	// Split the 32-bit number into 4 bytes and store them,
-	// smallest byte first (little-endian).
-	binary.LittleEndian.PutUint32(place, uint32(linePointer))
+	// smallest byte first (native-endian).
+	binary.NativeEndian.PutUint32(place, uint32(linePointer))
 }
 
 // WARNING: this uses unsafe to view the Page struct's in-memory layout as
