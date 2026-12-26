@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/rautNishan/storage/internal/page"
+	"github.com/rautNishan/storage/internal/tuple"
 )
 
 const FileSizePerTable = 1 << 30                                   // 1 GiB = 1,073,741,824 bytes
@@ -31,5 +32,13 @@ func locatePage(pageNumber int) (fileNumber int, offset int64) {
 }
 
 func CreateNewTable() {
+
+}
+
+func GetItemFromTable(tableMeta tuple.TableMetaData) {
+
+}
+
+func PutItemInPable(tableMeta tuple.TableMetaData) {
 
 }

@@ -1,4 +1,4 @@
-package internal
+package tuple
 
 type ColType uint8
 
@@ -17,8 +17,4 @@ type Column struct {
 type TableMetaData struct {
 	Name    string
 	Columns []Column
-}
-
-func GetFlagFromLinePointer(lp []byte) {
-
 }

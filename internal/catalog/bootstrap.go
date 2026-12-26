@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/rautNishan/storage/internal"
+	"github.com/rautNishan/storage/internal/tuple"
 )
 
 // Fixed OIDs. They are chosen at compile time, so the engine can find the
@@ -31,30 +31,30 @@ const (
 //
 // Postgres equivalent: the structs in catalog/pg_class.h and pg_attribute.h,
 // compiled into the binary.
-var PgClassMeta = internal.TableMetaData{
+var PgClassMeta = tuple.TableMetaData{
 	Name: "pg_class",
-	Columns: []internal.Column{
-		{Type: internal.TypeInt32, Name: "oid"},
-		{Type: internal.TypeText, Name: "relname"},
-		{Type: internal.TypeInt32, Name: "relfilenode"},
-		{Type: internal.TypeText, Name: "relkind"},
+	Columns: []tuple.Column{
+		{Type: tuple.TypeInt32, Name: "oid"},
+		{Type: tuple.TypeText, Name: "relname"},
+		{Type: tuple.TypeInt32, Name: "relfilenode"},
+		{Type: tuple.TypeText, Name: "relkind"},
 	},
 }
 
-var PgAttributeMeta = internal.TableMetaData{
+var PgAttributeMeta = tuple.TableMetaData{
 	Name: "pg_attribute",
-	Columns: []internal.Column{
-		{Type: internal.TypeInt32, Name: "attrelid"}, // OID of the table this column belongs to
-		{Type: internal.TypeText, Name: "attname"},   // column name
-		{Type: internal.TypeInt32, Name: "atttypid"}, // the column's ColType
-		{Type: internal.TypeInt32, Name: "attnum"},   // column position, 1-based
+	Columns: []tuple.Column{
+		{Type: tuple.TypeInt32, Name: "attrelid"}, // OID of the table this column belongs to
+		{Type: tuple.TypeText, Name: "attname"},   // column name
+		{Type: tuple.TypeInt32, Name: "atttypid"}, // the column's ColType
+		{Type: tuple.TypeInt32, Name: "attnum"},   // column position, 1-based
 	},
 }
 
 // bootstrapCatalogs lists every catalog that bootstrap creates, in order.
 var bootstrapCatalogs = []struct {
 	Oid  uint32
-	Meta internal.TableMetaData
+	Meta tuple.TableMetaData
 }{
 	{PgClassOid, PgClassMeta},
 	{PgAttributeOid, PgAttributeMeta},
@@ -112,7 +112,7 @@ func Bootstrap(dataDir string) error {
 	var classRows, attrRows [][]byte
 	for _, c := range bootstrapCatalogs {
 		// One pg_class row per catalog: (oid, relname).
-		row, err := encodeRow(PgClassMeta, []any{int32(c.Oid), c.Meta.Name, int32(c.Oid), "r"})
+		row, err := tuple.EncodeRow(PgClassMeta, []any{int32(c.Oid), c.Meta.Name, int32(c.Oid), "r"})
 		if err != nil {
 			return fmt.Errorf("bootstrap: pg_class row for %s: %w", c.Meta.Name, err)
 		}
@@ -120,7 +120,7 @@ func Bootstrap(dataDir string) error {
 
 		// One pg_attribute row per column: (attrelid, attname, atttypid, attnum).
 		for i, col := range c.Meta.Columns {
-			row, err := encodeRow(PgAttributeMeta, []any{int32(c.Oid), col.Name, int32(col.Type), int32(i + 1)})
+			row, err := tuple.EncodeRow(PgAttributeMeta, []any{int32(c.Oid), col.Name, int32(col.Type), int32(i + 1)})
 			if err != nil {
 				return fmt.Errorf("bootstrap: pg_attribute row for %s.%s: %w", c.Meta.Name, col.Name, err)
 			}

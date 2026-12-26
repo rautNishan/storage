@@ -1,9 +1,5 @@
-package catalog
+package tuple
 
-// TEMPORARY stand-in for roadmap step 3 (internal/tuple). Bootstrap has to
-// turn a row of values into bytes, and that package doesn't exist yet.
-// When you build step 3, replace encodeRow/decodeRow with it.
-//
 // Row layout (native byte order, no NULL support yet):
 //
 //	natts uint16              number of columns
@@ -17,44 +13,45 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-
-	"github.com/rautNishan/storage/internal"
+	"unsafe"
 )
 
 var ErrBadRow = errors.New("bad row")
 
-func encodeRow(meta internal.TableMetaData, values []any) ([]byte, error) {
+func EncodeRow(meta TableMetaData, values []any) ([]byte, error) {
 	if len(values) != len(meta.Columns) {
 		return nil, fmt.Errorf("%w: %d values for %d columns", ErrBadRow, len(values), len(meta.Columns))
 	}
-	buf := binary.NativeEndian.AppendUint16(nil, uint16(len(values)))
+	tuple := NewTuple()
+	tuple.Header.Infomask2 = uint16(len(values)) //Only stores the counts not flags
+	// buf := binary.NativeEndian.AppendUint16(nil, uint16(len(values)))
 	for i, col := range meta.Columns {
 		ok := false
 		switch col.Type {
-		case internal.TypeInt32:
+		case TypeInt32:
 			var v int32
 			if v, ok = values[i].(int32); ok {
-				buf = binary.NativeEndian.AppendUint32(buf, uint32(v))
+				tuple.Data = binary.NativeEndian.AppendUint32(tuple.Data, uint32(v))
 			}
-		case internal.TypeInt64:
+		case TypeInt64:
 			var v int64
 			if v, ok = values[i].(int64); ok {
-				buf = binary.NativeEndian.AppendUint64(buf, uint64(v))
+				tuple.Data = binary.NativeEndian.AppendUint64(tuple.Data, uint64(v))
 			}
-		case internal.TypeBool:
+		case TypeBool:
 			var v bool
 			if v, ok = values[i].(bool); ok {
 				b := byte(0)
 				if v {
 					b = 1
 				}
-				buf = append(buf, b)
+				tuple.Data = append(tuple.Data, b)
 			}
-		case internal.TypeText:
+		case TypeText:
 			var v string
 			if v, ok = values[i].(string); ok {
-				buf = binary.NativeEndian.AppendUint32(buf, uint32(len(v)))
-				buf = append(buf, v...)
+				tuple.Data = binary.NativeEndian.AppendUint32(tuple.Data, uint32(len(v)))
+				tuple.Data = append(tuple.Data, v...)
 			}
 		default:
 			return nil, fmt.Errorf("%w: column %q has unknown type %d", ErrBadRow, col.Name, col.Type)
@@ -63,10 +60,15 @@ func encodeRow(meta internal.TableMetaData, values []any) ([]byte, error) {
 			return nil, fmt.Errorf("%w: column %q: got %T", ErrBadRow, col.Name, values[i])
 		}
 	}
-	return buf, nil
+	buff := unsafe.Slice((*byte)(unsafe.Pointer(&tuple.Header)), TupleHeaderSize)
+	for len(buff) < int(tuple.Header.Hoff) {
+		buff = append(buff, 0) //Padding [Header (23byte)][0 1byte padding][data]
+	}
+	buff = append(buff, tuple.Data...)
+	return buff, nil
 }
 
-func decodeRow(meta internal.TableMetaData, data []byte) ([]any, error) {
+func DecodeRow(meta TableMetaData, data []byte) ([]any, error) {
 	pos := 0
 	take := func(n int) ([]byte, error) {
 		if n < 0 || pos+n > len(data) {
@@ -88,19 +90,19 @@ func decodeRow(meta internal.TableMetaData, data []byte) ([]any, error) {
 	values := make([]any, len(meta.Columns))
 	for i, col := range meta.Columns {
 		switch col.Type {
-		case internal.TypeInt32:
+		case TypeInt32:
 			if b, err = take(4); err == nil {
 				values[i] = int32(binary.NativeEndian.Uint32(b))
 			}
-		case internal.TypeInt64:
+		case TypeInt64:
 			if b, err = take(8); err == nil {
 				values[i] = int64(binary.NativeEndian.Uint64(b))
 			}
-		case internal.TypeBool:
+		case TypeBool:
 			if b, err = take(1); err == nil {
 				values[i] = b[0] != 0
 			}
-		case internal.TypeText:
+		case TypeText:
 			if b, err = take(4); err == nil {
 				if b, err = take(int(binary.NativeEndian.Uint32(b))); err == nil {
 					values[i] = string(b)

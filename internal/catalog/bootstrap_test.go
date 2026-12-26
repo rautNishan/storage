@@ -9,14 +9,14 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/rautNishan/storage/internal"
 	"github.com/rautNishan/storage/internal/page"
+	"github.com/rautNishan/storage/internal/tuple"
 )
 
 // readRelationRows reads every tuple of a relation file, page by page and slot
 // by slot, and decodes it with meta. It decodes line pointers itself because
 // page.GetTuple isn't finished yet; switch to GetTuple once it is.
-func readRelationRows(t *testing.T, path string, meta internal.TableMetaData) [][]any {
+func readRelationRows(t *testing.T, path string, meta tuple.TableMetaData) [][]any {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -35,9 +35,9 @@ func readRelationRows(t *testing.T, path string, meta internal.TableMetaData) []
 		for slot := range nslots {
 			lp := binary.NativeEndian.Uint32(p.Data[slot*page.LinePointerSize:])
 			offset, length := int(lp&0x7FFF), int(lp>>17)
-			tuple := p.Data[offset-page.HeaderSize : offset-page.HeaderSize+length]
+			tupleBytes := p.Data[offset-page.HeaderSize : offset-page.HeaderSize+length]
 
-			row, err := decodeRow(meta, tuple)
+			row, err := tuple.DecodeRow(meta, tupleBytes)
 			if err != nil {
 				t.Fatalf("%s page %d slot %d: %v", path, off/page.PageSize, slot, err)
 			}
@@ -110,17 +110,17 @@ func TestBootstrap_PgAttributeRebuildsCatalogMeta(t *testing.T) {
 		}
 
 		// Collect its columns from pg_attribute, ordered by attnum.
-		var cols []internal.Column
+		var cols []tuple.Column
 		var nums []int32
 		for _, r := range attrRows {
 			if r[0].(int32) == int32(c.Oid) {
-				cols = append(cols, internal.Column{Name: r[1].(string), Type: internal.ColType(r[2].(int32))})
+				cols = append(cols, tuple.Column{Name: r[1].(string), Type: tuple.ColType(r[2].(int32))})
 				nums = append(nums, r[3].(int32))
 			}
 		}
 		sort.Sort(byAttnum{cols, nums})
 
-		got := internal.TableMetaData{Name: name, Columns: cols}
+		got := tuple.TableMetaData{Name: name, Columns: cols}
 		if !reflect.DeepEqual(got, c.Meta) {
 			t.Errorf("rebuilt metadata for oid %d = %+v, want %+v", c.Oid, got, c.Meta)
 		}
@@ -128,7 +128,7 @@ func TestBootstrap_PgAttributeRebuildsCatalogMeta(t *testing.T) {
 }
 
 type byAttnum struct {
-	cols []internal.Column
+	cols []tuple.Column
 	nums []int32
 }
 
@@ -187,35 +187,5 @@ func TestOpen_RejectsCorruptControlFile(t *testing.T) {
 	}
 	if _, err := Open(dir); !errors.Is(err, ErrBadControlFile) {
 		t.Fatalf("err = %v, want ErrBadControlFile", err)
-	}
-}
-
-func TestRowCodec_RoundTrip(t *testing.T) {
-	meta := internal.TableMetaData{Name: "t", Columns: []internal.Column{
-		{Type: internal.TypeInt32, Name: "a"},
-		{Type: internal.TypeInt64, Name: "b"},
-		{Type: internal.TypeBool, Name: "c"},
-		{Type: internal.TypeText, Name: "d"},
-		{Type: internal.TypeText, Name: "e"},
-	}}
-	in := []any{int32(-7), int64(1 << 40), true, "Nishan", ""}
-
-	data, err := encodeRow(meta, in)
-	if err != nil {
-		t.Fatalf("encodeRow: %v", err)
-	}
-	out, err := decodeRow(meta, data)
-	if err != nil {
-		t.Fatalf("decodeRow: %v", err)
-	}
-	if !reflect.DeepEqual(in, out) {
-		t.Errorf("round trip = %v, want %v", out, in)
-	}
-
-	if _, err := decodeRow(meta, data[:len(data)-1]); !errors.Is(err, ErrBadRow) {
-		t.Errorf("truncated row: err = %v, want ErrBadRow", err)
-	}
-	if _, err := encodeRow(meta, []any{"wrong", int64(1), true, "x", "y"}); !errors.Is(err, ErrBadRow) {
-		t.Errorf("wrong type: err = %v, want ErrBadRow", err)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"unsafe"
 
 	"github.com/rautNishan/storage/internal/page"
+	"github.com/rautNishan/storage/internal/tuple"
 )
 
 // https://www.postgresql.org/docs/current/catalog-pg-class.html
@@ -39,12 +40,12 @@ func ReadPGClass(dataDir string) ([]PGClass, error) {
 	fmt.Printf("Total line pointers in this page: %d\n", totalLinePointers)
 	var pg_classes_row []PGClass
 	for i := 0; i < int(totalLinePointers); i++ {
-		tuple, err := p.GetTuple(i)
+		data, err := p.GetTuple(i)
 		if err != nil {
 			return nil, err
 		}
-		fmt.Printf("This is tupele: %v\n", tuple)
-		row, err := decodeRow(PgClassMeta, tuple)
+		fmt.Printf("This is tupele: %v\n", data)
+		row, err := tuple.DecodeRow(PgClassMeta, data)
 		if err != nil {
 			fmt.Printf("This is error: %v\n", err)
 			return nil, err
