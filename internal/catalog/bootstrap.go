@@ -31,6 +31,13 @@ const (
 //
 // Postgres equivalent: the structs in catalog/pg_class.h and pg_attribute.h,
 // compiled into the binary.
+
+// Do not add, remove, reorder or change the type of columns in PgClassMeta or
+// PgAttributeMeta once a data directory has been bootstrapped. Rows on disk
+// don't store column names or types, so DecodeRow relies on this exact order.
+// A mismatch may return an error, or silently put values in the wrong columns
+// when the types match (e.g. relname and relkind). To change the layout, also
+// update the values in Bootstrap and re-create the data directory.
 var PgClassMeta = tuple.TableMetaData{
 	Name: "pg_class",
 	Columns: []tuple.Column{

@@ -64,6 +64,7 @@ func EncodeRow(meta TableMetaData, values []any) ([]byte, error) {
 	for len(buff) < int(tuple.Header.Hoff) {
 		buff = append(buff, 0) //Padding [Header (23byte)][0 1byte padding][data]
 	}
+	//So header size is 24
 	buff = append(buff, tuple.Data...)
 	return buff, nil
 }
@@ -78,15 +79,18 @@ func DecodeRow(meta TableMetaData, data []byte) ([]any, error) {
 		pos += n
 		return b, nil
 	}
-
-	b, err := take(2)
+	b, err := take(24) //(Taking the header size)//Without the null bit map
 	if err != nil {
 		return nil, err
 	}
-	if n := int(binary.NativeEndian.Uint16(b)); n != len(meta.Columns) {
-		return nil, fmt.Errorf("%w: row has %d columns, %s has %d", ErrBadRow, n, meta.Name, len(meta.Columns))
+	tupleHeader := (*TupleHeader)(unsafe.Pointer(&b[0]))
+	if unsafe.Sizeof(*tupleHeader) != TupleHeaderSize+1 { //+1 for the padding
+		return nil, fmt.Errorf("Tuple header size missmatched")
 	}
+	if tupleHeader.Infomask2 != uint16(len(meta.Columns)) {
+		return nil, fmt.Errorf("%w: row has %d columns, %s has %d", ErrBadRow, tupleHeader.Infomask2, meta.Name, len(meta.Columns))
 
+	}
 	values := make([]any, len(meta.Columns))
 	for i, col := range meta.Columns {
 		switch col.Type {
