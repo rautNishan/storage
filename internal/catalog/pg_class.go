@@ -26,40 +26,35 @@ func ReadPGClass(dataDir string) ([]PGClass, error) {
 		return nil, err
 	}
 	buff := make([]byte, 8*1024)
-	n, err := file.Read(buff)
+	_, err = file.Read(buff)
 	if err != nil {
 		return nil, err
 	}
 	p := (*page.Page)(unsafe.Pointer(&buff[0])) //From starting till the size of page
-	fmt.Printf("Read n bytes: %d\n", n)
 	//Now convert this whole 8KB read to the page
-	fmt.Printf("This is the page that it read: %v\n", p)
-	fmt.Printf("This is header upper: %d\n", p.Header.Upper)
 	//Find how many line pointers are there in this page
 	totalLinePointers := (uint32(p.Header.Lower) - uint32(page.HeaderSize)) / page.LinePointerSize
-	fmt.Printf("Total line pointers in this page: %d\n", totalLinePointers)
-	var pg_classes_row []PGClass
+	//Need to change this
+	var pgClassesRow []PGClass
 	for i := 0; i < int(totalLinePointers); i++ {
 		data, err := p.GetTuple(i)
 		if err != nil {
+			fmt.Printf("Error while getting tuple %v\n", err)
 			return nil, err
 		}
-		fmt.Printf("This is tupele: %v\n", data)
 		row, err := tuple.DecodeRow(PgClassMeta, data)
 		if err != nil {
 			fmt.Printf("This is error: %v\n", err)
 			return nil, err
 		}
-		fmt.Printf("This is row: %v\n", row)
-		// pg_class := (*PGClass)(unsafe.Pointer(&row[0]))
-		// fmt.Printf("This is pg class: %v\n", pg_class)
+
 		pgClass := PGClass{
 			Oid:         uint32(row[0].(int32)),
 			RelName:     row[1].(string),
 			RelFileNode: uint32(row[2].(int32)),
 			RelKind:     row[3].(string),
 		}
-		pg_classes_row = append(pg_classes_row, pgClass)
+		pgClassesRow = append(pgClassesRow, pgClass)
 	}
-	return pg_classes_row, nil
+	return pgClassesRow, nil
 }

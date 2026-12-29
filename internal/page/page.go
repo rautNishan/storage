@@ -74,7 +74,7 @@ func (p *Page) AddTuple(data []byte) (int, error) {
 	return slot, nil
 }
 
-func (p *Page) GetTuple(slot int) ([]byte, error) {
+func (p *Page) GetTuple(slot int) ([]byte, error) { //Gives the raw data
 	slots := (int(p.Header.Lower) - HeaderSize) / LinePointerSize
 	if slot < 0 || slot >= slots {
 		return nil, fmt.Errorf("slot %d out of range, page has %d", slot, slots)
@@ -85,13 +85,12 @@ func (p *Page) GetTuple(slot int) ([]byte, error) {
 	if flag != LPNormal {
 		return nil, fmt.Errorf("slot %d is not in use", slot)
 	}
-	fmt.Printf("This is len: %d flag: %d offset: %d \n", length, flag, offset)
 	start := int(offset) - HeaderSize
 	end := start + int(length)
 	if start < 0 || end > len(p.Data) {
 		return nil, fmt.Errorf("slot %d has a bad line pointer\n", slot)
 	}
-	return p.Data[start:end], nil
+	return p.Data[start:end:end], nil
 }
 
 func (p *Page) getLinePointerValues(lp uint32) (offset, flag, length uint16) {
