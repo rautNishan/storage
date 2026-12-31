@@ -11,14 +11,7 @@ import (
 
 // https://www.postgresql.org/docs/current/catalog-pg-class.html
 
-type PGAttribute struct {
-	Attrelid uint32
-	AttName  string
-	Atttypid uint32
-	Attnum   uint32
-}
-
-func ReadPGAttribute(dataDir string) ([]PGAttribute, error) {
+func ReadPGAttribute(dataDir string) ([][]any, error) {
 	//We already know which file to read
 	file, err := os.Open(dataDir)
 	if err != nil {
@@ -34,7 +27,7 @@ func ReadPGAttribute(dataDir string) ([]PGAttribute, error) {
 	//Find how many line pointers are there in this page
 	totalLinePointers := (uint32(p.Header.Lower) - uint32(page.HeaderSize)) / page.LinePointerSize
 	//Need to change this
-	var pgAttributerow []PGAttribute
+	var rows [][]any
 	for i := 0; i < int(totalLinePointers); i++ {
 		data, err := p.GetTuple(i)
 		if err != nil {
@@ -46,14 +39,7 @@ func ReadPGAttribute(dataDir string) ([]PGAttribute, error) {
 			fmt.Printf("This is error: %v\n", err)
 			return nil, err
 		}
-
-		pgAttrubuteRow := PGAttribute{
-			Attrelid: uint32(row[0].(int32)),
-			AttName:  row[1].(string),
-			Atttypid: uint32(row[2].(int32)),
-			Attnum:   uint32(row[3].(int32)),
-		}
-		pgAttributerow = append(pgAttributerow, pgAttrubuteRow)
+		rows = append(rows, row)
 	}
-	return pgAttributerow, nil
+	return rows, nil
 }

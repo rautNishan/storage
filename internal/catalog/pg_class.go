@@ -11,15 +11,8 @@ import (
 
 // https://www.postgresql.org/docs/current/catalog-pg-class.html
 
-type PGClass struct {
-	Oid         uint32
-	RelName     string
-	RelFileNode uint32
-	RelKind     string
-}
-
 // TODO need to optimize this function
-func ReadPGClass(dataDir string) ([]PGClass, error) {
+func ReadPGClass(dataDir string) ([][]any, error) {
 	//We already know which file to read
 	file, err := os.Open(dataDir)
 	if err != nil {
@@ -35,7 +28,7 @@ func ReadPGClass(dataDir string) ([]PGClass, error) {
 	//Find how many line pointers are there in this page
 	totalLinePointers := (uint32(p.Header.Lower) - uint32(page.HeaderSize)) / page.LinePointerSize
 	//Need to change this
-	var pgClassesRow []PGClass
+	var rows [][]any
 	for i := 0; i < int(totalLinePointers); i++ {
 		data, err := p.GetTuple(i)
 		if err != nil {
@@ -43,18 +36,13 @@ func ReadPGClass(dataDir string) ([]PGClass, error) {
 			return nil, err
 		}
 		row, err := tuple.DecodeRow(PgClassMeta, data)
+		fmt.Printf("This is row: %v\n", row)
 		if err != nil {
 			fmt.Printf("This is error: %v\n", err)
 			return nil, err
 		}
-
-		pgClass := PGClass{
-			Oid:         uint32(row[0].(int32)),
-			RelName:     row[1].(string),
-			RelFileNode: uint32(row[2].(int32)),
-			RelKind:     row[3].(string),
-		}
-		pgClassesRow = append(pgClassesRow, pgClass)
+		rows = append(rows, row)
 	}
-	return pgClassesRow, nil
+	fmt.Printf("This is final row: %v\n", rows)
+	return rows, nil
 }
