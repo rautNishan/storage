@@ -5,6 +5,7 @@ import (
 	"os"
 	"unsafe"
 
+	"github.com/rautNishan/storage/internal"
 	"github.com/rautNishan/storage/internal/page"
 	"github.com/rautNishan/storage/internal/tuple"
 )
@@ -35,7 +36,7 @@ func ReadPGClass(dataDir string) ([][]any, error) {
 			fmt.Printf("Error while getting tuple %v\n", err)
 			return nil, err
 		}
-		row, err := tuple.DecodeRow(PgClassMeta, data)
+		row, err := tuple.DecodeRow(internal.PgClassMeta, data)
 		fmt.Printf("This is row: %v\n", row)
 		if err != nil {
 			fmt.Printf("This is error: %v\n", err)

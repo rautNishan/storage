@@ -9,6 +9,7 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/rautNishan/storage/internal"
 	"github.com/rautNishan/storage/internal/page"
 	"github.com/rautNishan/storage/internal/tuple"
 )
@@ -54,8 +55,8 @@ func TestBootstrap_CreatesLayoutAndControlFile(t *testing.T) {
 	}
 
 	for _, p := range []string{
-		RelationPath(dir, BootstrapDbOid, PgClassOid),     // base/1/1259
-		RelationPath(dir, BootstrapDbOid, PgAttributeOid), // base/1/1249
+		RelationPath(dir, BootstrapDbOid, internal.PgClassOid),     // base/1/1259
+		RelationPath(dir, BootstrapDbOid, internal.PgAttributeOid), // base/1/1249
 		filepath.Join(dir, "global", "pg_control"),
 	} {
 		if _, err := os.Stat(p); err != nil {
@@ -79,7 +80,7 @@ func TestBootstrap_PgClassDescribesCatalogs(t *testing.T) {
 		t.Fatalf("Bootstrap: %v", err)
 	}
 
-	got := readRelationRows(t, RelationPath(dir, BootstrapDbOid, PgClassOid), PgClassMeta)
+	got := readRelationRows(t, RelationPath(dir, BootstrapDbOid, internal.PgClassOid), internal.PgClassMeta)
 	want := [][]any{
 		{int32(1259), "pg_class", int32(1259), "r"},
 		{int32(1249), "pg_attribute", int32(1249), "r"},
@@ -97,8 +98,8 @@ func TestBootstrap_PgAttributeRebuildsCatalogMeta(t *testing.T) {
 		t.Fatalf("Bootstrap: %v", err)
 	}
 
-	classRows := readRelationRows(t, RelationPath(dir, BootstrapDbOid, PgClassOid), PgClassMeta)
-	attrRows := readRelationRows(t, RelationPath(dir, BootstrapDbOid, PgAttributeOid), PgAttributeMeta)
+	classRows := readRelationRows(t, RelationPath(dir, BootstrapDbOid, internal.PgClassOid), internal.PgClassMeta)
+	attrRows := readRelationRows(t, RelationPath(dir, BootstrapDbOid, internal.PgAttributeOid), internal.PgAttributeMeta)
 
 	for _, c := range bootstrapCatalogs {
 		// Find the name in pg_class.

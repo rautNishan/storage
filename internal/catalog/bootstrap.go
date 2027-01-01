@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/rautNishan/storage/internal"
 	"github.com/rautNishan/storage/internal/tuple"
 )
 
@@ -15,12 +16,8 @@ import (
 // catalog files (base/<db>/<oid>) WITHOUT looking anything up in a catalog.
 // This is half of the answer to the chicken-and-egg problem.
 const (
-	PgClassOid     uint32 = 1259
-	PgAttributeOid uint32 = 1249
-
 	// OIDs below this are reserved for system objects; user tables start here.
 	FirstUserOid uint32 = 16384
-
 	// The database bootstrap writes into (template1 in Postgres).
 	BootstrapDbOid uint32 = 1
 )
@@ -38,33 +35,14 @@ const (
 // A mismatch may return an error, or silently put values in the wrong columns
 // when the types match (e.g. relname and relkind). To change the layout, also
 // update the values in Bootstrap and re-create the data directory.
-var PgClassMeta = tuple.TableMetaData{
-	Name: "pg_class",
-	Columns: []tuple.Column{
-		{Type: tuple.TypeInt32, Name: "oid"},
-		{Type: tuple.TypeText, Name: "relname"},
-		{Type: tuple.TypeInt32, Name: "relfilenode"},
-		{Type: tuple.TypeText, Name: "relkind"},
-	},
-}
-
-var PgAttributeMeta = tuple.TableMetaData{
-	Name: "pg_attribute",
-	Columns: []tuple.Column{
-		{Type: tuple.TypeInt32, Name: "attrelid"}, // OID of the table this column belongs to
-		{Type: tuple.TypeText, Name: "attname"},   // column name
-		{Type: tuple.TypeInt32, Name: "atttypid"}, // the column's ColType
-		{Type: tuple.TypeInt32, Name: "attnum"},   // column position, 1-based
-	},
-}
 
 // bootstrapCatalogs lists every catalog that bootstrap creates, in order.
 var bootstrapCatalogs = []struct {
 	Oid  uint32
 	Meta tuple.TableMetaData
 }{
-	{PgClassOid, PgClassMeta},
-	{PgAttributeOid, PgAttributeMeta},
+	{internal.PgClassOid, internal.PgClassMeta},
+	{internal.PgAttributeOid, internal.PgAttributeMeta},
 }
 
 // RelationPath returns the file that stores a relation: <dataDir>/base/<dbOid>/<relOid>.
@@ -119,7 +97,7 @@ func Bootstrap(dataDir string) error {
 	var classRows, attrRows [][]byte
 	for _, c := range bootstrapCatalogs {
 		// One pg_class row per catalog: (oid, relname).
-		row, err := tuple.EncodeRow(PgClassMeta, []any{int32(c.Oid), c.Meta.Name, int32(c.Oid), "r"})
+		row, err := tuple.EncodeRow(internal.PgClassMeta, []any{int32(c.Oid), c.Meta.Name, int32(c.Oid), "r"})
 		if err != nil {
 			return fmt.Errorf("bootstrap: pg_class row for %s: %w", c.Meta.Name, err)
 		}
@@ -127,7 +105,7 @@ func Bootstrap(dataDir string) error {
 
 		// One pg_attribute row per column: (attrelid, attname, atttypid, attnum).
 		for i, col := range c.Meta.Columns {
-			row, err := tuple.EncodeRow(PgAttributeMeta, []any{int32(c.Oid), col.Name, int32(col.Type), int32(i + 1)})
+			row, err := tuple.EncodeRow(internal.PgAttributeMeta, []any{int32(c.Oid), col.Name, int32(col.Type), int32(i + 1)})
 			if err != nil {
 				return fmt.Errorf("bootstrap: pg_attribute row for %s.%s: %w", c.Meta.Name, col.Name, err)
 			}
@@ -136,10 +114,10 @@ func Bootstrap(dataDir string) error {
 	}
 
 	// b) + c) Create the relation files and write the rows into them.
-	if err := writeRelation(RelationPath(dataDir, BootstrapDbOid, PgClassOid), classRows); err != nil {
+	if err := writeRelation(RelationPath(dataDir, BootstrapDbOid, internal.PgClassOid), classRows); err != nil {
 		return fmt.Errorf("bootstrap: pg_class: %w", err)
 	}
-	if err := writeRelation(RelationPath(dataDir, BootstrapDbOid, PgAttributeOid), attrRows); err != nil {
+	if err := writeRelation(RelationPath(dataDir, BootstrapDbOid, internal.PgAttributeOid), attrRows); err != nil {
 		return fmt.Errorf("bootstrap: pg_attribute: %w", err)
 	}
 

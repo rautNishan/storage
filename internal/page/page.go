@@ -93,6 +93,25 @@ func (p *Page) GetTuple(slot int) ([]byte, error) { //Gives the raw data
 	return p.Data[start:end:end], nil
 }
 
+// This will return all the tuples from that page (SEQ search)
+func (p *Page) GetTuples() ([][]byte, error) {
+	var tuples [][]byte
+	totalLinePointers := (p.Header.Lower - HeaderSize) / LinePointerSize
+	if totalLinePointers == 0 {
+		return nil, fmt.Errorf("There are no data")
+	}
+	for i := 0; i <= int(totalLinePointers); i++ {
+		lpStart := i * LinePointerSize
+		lpEnd := lpStart + LinePointerSize
+		linePointer := p.Data[lpStart:lpEnd]
+		offset, _, length := p.getLinePointerValues(binary.NativeEndian.Uint32(linePointer))
+		tupleStart := offset - HeaderSize
+		tupleEnd := tupleStart + length
+		tuples = append(tuples, p.Data[tupleStart:tupleEnd])
+	}
+	return tuples, nil
+}
+
 func (p *Page) getLinePointerValues(lp uint32) (offset, flag, length uint16) {
 	offset = uint16(lp & 0x7FFF)    // low 15 bits
 	flag = uint16((lp >> 15) & 0x3) // next 2 bits

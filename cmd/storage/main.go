@@ -5,6 +5,7 @@ import (
 	"log"
 	"sort"
 
+	"github.com/rautNishan/storage/internal"
 	"github.com/rautNishan/storage/internal/catalog"
 )
 
@@ -24,8 +25,8 @@ func main() {
 		log.Fatal(err)
 	}
 
-	printTable("pg_class", columnNames(pgAttributeRows, catalog.PgClassOid), pgClassRows)
-	printTable("pg_attribute", columnNames(pgAttributeRows, catalog.PgAttributeOid), pgAttributeRows)
+	printTable("pg_class", columnNames(pgAttributeRows, internal.PgClassOid), pgClassRows)
+	printTable("pg_attribute", columnNames(pgAttributeRows, internal.PgAttributeOid), pgAttributeRows)
 }
 
 func columnNames(pgAttributeRows [][]any, tableOid uint32) []string {
