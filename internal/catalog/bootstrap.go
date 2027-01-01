@@ -39,7 +39,7 @@ const (
 // bootstrapCatalogs lists every catalog that bootstrap creates, in order.
 var bootstrapCatalogs = []struct {
 	Oid  uint32
-	Meta tuple.TableMetaData
+	Meta internal.TableMetaData
 }{
 	{internal.PgClassOid, internal.PgClassMeta},
 	{internal.PgAttributeOid, internal.PgAttributeMeta},

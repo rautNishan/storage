@@ -2,24 +2,24 @@
 package storage
 
 import (
+	"github.com/rautNishan/storage/internal"
 	"github.com/rautNishan/storage/internal/table"
-	"github.com/rautNishan/storage/internal/tuple"
 )
 
 // Aliases, so callers outside this module can use these types
 // without importing the table packages.
 type (
 	Table         = table.Table
-	ColType       = tuple.ColType
-	Column        = tuple.Column
-	TableMetaData = tuple.TableMetaData
+	ColType       = internal.ColType
+	Column        = internal.Column
+	TableMetaData = internal.TableMetaData
 )
 
 const (
-	TypeInt32 = tuple.TypeInt32
-	TypeInt64 = tuple.TypeInt64
-	TypeText  = tuple.TypeText
-	TypeBool  = tuple.TypeBool
+	TypeInt32 = internal.TypeInt32
+	TypeInt64 = internal.TypeInt64
+	TypeText  = internal.TypeText
+	TypeBool  = internal.TypeBool
 )
 
 func GetTable(tableName string) *Table {

@@ -100,7 +100,7 @@ func (p *Page) GetTuples() ([][]byte, error) {
 	if totalLinePointers == 0 {
 		return nil, fmt.Errorf("There are no data")
 	}
-	for i := 0; i <= int(totalLinePointers); i++ {
+	for i := 0; i < int(totalLinePointers); i++ {
 		lpStart := i * LinePointerSize
 		lpEnd := lpStart + LinePointerSize
 		linePointer := p.Data[lpStart:lpEnd]

@@ -14,11 +14,13 @@ import (
 	"errors"
 	"fmt"
 	"unsafe"
+
+	"github.com/rautNishan/storage/internal"
 )
 
 var ErrBadRow = errors.New("bad row")
 
-func EncodeRow(meta TableMetaData, values []any) ([]byte, error) {
+func EncodeRow(meta internal.TableMetaData, values []any) ([]byte, error) {
 	if len(values) != len(meta.Columns) {
 		return nil, fmt.Errorf("%w: %d values for %d columns", ErrBadRow, len(values), len(meta.Columns))
 	}
@@ -28,17 +30,17 @@ func EncodeRow(meta TableMetaData, values []any) ([]byte, error) {
 	for i, col := range meta.Columns {
 		ok := false
 		switch col.Type {
-		case TypeInt32:
+		case internal.TypeInt32:
 			var v int32
 			if v, ok = values[i].(int32); ok {
 				tuple.Data = binary.NativeEndian.AppendUint32(tuple.Data, uint32(v))
 			}
-		case TypeInt64:
+		case internal.TypeInt64:
 			var v int64
 			if v, ok = values[i].(int64); ok {
 				tuple.Data = binary.NativeEndian.AppendUint64(tuple.Data, uint64(v))
 			}
-		case TypeBool:
+		case internal.TypeBool:
 			var v bool
 			if v, ok = values[i].(bool); ok {
 				b := byte(0)
@@ -47,7 +49,7 @@ func EncodeRow(meta TableMetaData, values []any) ([]byte, error) {
 				}
 				tuple.Data = append(tuple.Data, b)
 			}
-		case TypeText:
+		case internal.TypeText:
 			var v string
 			if v, ok = values[i].(string); ok {
 				tuple.Data = binary.NativeEndian.AppendUint32(tuple.Data, uint32(len(v)))
@@ -69,7 +71,7 @@ func EncodeRow(meta TableMetaData, values []any) ([]byte, error) {
 	return buff, nil
 }
 
-func DecodeRow(meta TableMetaData, data []byte) ([]any, error) {
+func DecodeRow(meta internal.TableMetaData, data []byte) ([]any, error) {
 	pos := 0
 	take := func(n int) ([]byte, error) {
 		if n < 0 || pos+n > len(data) {
@@ -94,19 +96,19 @@ func DecodeRow(meta TableMetaData, data []byte) ([]any, error) {
 	values := make([]any, len(meta.Columns))
 	for i, col := range meta.Columns {
 		switch col.Type {
-		case TypeInt32:
+		case internal.TypeInt32:
 			if b, err = take(4); err == nil {
 				values[i] = int32(binary.NativeEndian.Uint32(b))
 			}
-		case TypeInt64:
+		case internal.TypeInt64:
 			if b, err = take(8); err == nil {
 				values[i] = int64(binary.NativeEndian.Uint64(b))
 			}
-		case TypeBool:
+		case internal.TypeBool:
 			if b, err = take(1); err == nil {
 				values[i] = b[0] != 0
 			}
-		case TypeText:
+		case internal.TypeText:
 			if b, err = take(4); err == nil {
 				if b, err = take(int(binary.NativeEndian.Uint32(b))); err == nil {
 					values[i] = string(b)

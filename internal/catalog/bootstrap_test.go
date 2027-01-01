@@ -17,7 +17,7 @@ import (
 // readRelationRows reads every tuple of a relation file, page by page and slot
 // by slot, and decodes it with meta. It decodes line pointers itself because
 // page.GetTuple isn't finished yet; switch to GetTuple once it is.
-func readRelationRows(t *testing.T, path string, meta tuple.TableMetaData) [][]any {
+func readRelationRows(t *testing.T, path string, meta internal.TableMetaData) [][]any {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -111,17 +111,17 @@ func TestBootstrap_PgAttributeRebuildsCatalogMeta(t *testing.T) {
 		}
 
 		// Collect its columns from pg_attribute, ordered by attnum.
-		var cols []tuple.Column
+		var cols []internal.Column
 		var nums []int32
 		for _, r := range attrRows {
 			if r[0].(int32) == int32(c.Oid) {
-				cols = append(cols, tuple.Column{Name: r[1].(string), Type: tuple.ColType(r[2].(int32))})
+				cols = append(cols, internal.Column{Name: r[1].(string), Type: internal.ColType(r[2].(int32))})
 				nums = append(nums, r[3].(int32))
 			}
 		}
 		sort.Sort(byAttnum{cols, nums})
 
-		got := tuple.TableMetaData{Name: name, Columns: cols}
+		got := internal.TableMetaData{Name: name, Columns: cols}
 		if !reflect.DeepEqual(got, c.Meta) {
 			t.Errorf("rebuilt metadata for oid %d = %+v, want %+v", c.Oid, got, c.Meta)
 		}
@@ -129,7 +129,7 @@ func TestBootstrap_PgAttributeRebuildsCatalogMeta(t *testing.T) {
 }
 
 type byAttnum struct {
-	cols []tuple.Column
+	cols []internal.Column
 	nums []int32
 }
 

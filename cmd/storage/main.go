@@ -5,8 +5,8 @@ import (
 	"log"
 	"sort"
 
-	"github.com/rautNishan/storage/internal"
 	"github.com/rautNishan/storage/internal/catalog"
+	"github.com/rautNishan/storage/internal/table"
 )
 
 func main() {
@@ -16,17 +16,22 @@ func main() {
 	}
 	fmt.Printf("ready: version=%d nextOid=%d\n", cf.Version, cf.NextOid)
 
-	pgClassRows, err := catalog.ReadPGClass(catalog.RelationPath("data", catalog.BootstrapDbOid, catalog.PgClassOid))
-	if err != nil {
-		log.Fatal(err)
-	}
-	pgAttributeRows, err := catalog.ReadPGAttribute(catalog.RelationPath("data", catalog.BootstrapDbOid, catalog.PgAttributeOid))
-	if err != nil {
-		log.Fatal(err)
-	}
+	// pgClassRows, err := catalog.ReadPGClass(catalog.RelationPath("data", catalog.BootstrapDbOid, catalog.PgClassOid))
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	// pgAttributeRows, err := catalog.ReadPGAttribute(catalog.RelationPath("data", catalog.BootstrapDbOid, catalog.PgAttributeOid))
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
 
-	printTable("pg_class", columnNames(pgAttributeRows, internal.PgClassOid), pgClassRows)
-	printTable("pg_attribute", columnNames(pgAttributeRows, internal.PgAttributeOid), pgAttributeRows)
+	// printTable("pg_class", columnNames(pgAttributeRows, internal.PgClassOid), pgClassRows)
+	// printTable("pg_attribute", columnNames(pgAttributeRows, internal.PgAttributeOid), pgAttributeRows)
+	t, err := table.GetTable("hehe")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("This is t: %v\n", t)
 }
 
 func columnNames(pgAttributeRows [][]any, tableOid uint32) []string {

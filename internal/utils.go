@@ -2,7 +2,6 @@ package internal
 
 import (
 	"github.com/rautNishan/storage/internal/page"
-	"github.com/rautNishan/storage/internal/tuple"
 )
 
 const FileSizePerTable = 1 << 30                                   // 1 GiB = 1,073,741,824 bytes
@@ -15,22 +14,47 @@ const PgAttribute string = "pg_attribute"
 const PgClassOid uint32 = 1259
 const PgAttributeOid uint32 = 1249
 
-var PgClassMeta = tuple.TableMetaData{
+var PgClassMeta = TableMetaData{
 	Name: PgClass,
-	Columns: []tuple.Column{
-		{Type: tuple.TypeInt32, Name: "oid"},
-		{Type: tuple.TypeText, Name: "relname"},
-		{Type: tuple.TypeInt32, Name: "relfilenode"},
-		{Type: tuple.TypeText, Name: "relkind"},
+	Columns: []Column{
+		{Type: TypeInt32, Name: "oid"},
+		{Type: TypeText, Name: "relname"},
+		{Type: TypeInt32, Name: "relfilenode"},
+		{Type: TypeText, Name: "relkind"},
 	},
 }
 
-var PgAttributeMeta = tuple.TableMetaData{
+var PgAttributeMeta = TableMetaData{
 	Name: PgAttribute,
-	Columns: []tuple.Column{
-		{Type: tuple.TypeInt32, Name: "attrelid"}, // OID of the table this column belongs to
-		{Type: tuple.TypeText, Name: "attname"},   // column name
-		{Type: tuple.TypeInt32, Name: "atttypid"}, // the column's ColType
-		{Type: tuple.TypeInt32, Name: "attnum"},   // column position, 1-based
+	Columns: []Column{
+		{Type: TypeInt32, Name: "attrelid"}, // OID of the table this column belongs to
+		{Type: TypeText, Name: "attname"},   // column name
+		{Type: TypeInt32, Name: "atttypid"}, // the column's ColType
+		{Type: TypeInt32, Name: "attnum"},   // column position, 1-based
 	},
+}
+
+type ColType uint8
+
+const (
+	TypeInt32 ColType = iota + 1 // 1
+	TypeInt64                    // 2
+	TypeText                     // 3
+	TypeBool                     // 4
+)
+
+type Column struct {
+	Type     ColType
+	Name     string
+	Position int32
+}
+
+type TableMetaData struct {
+	Name    string
+	Columns []Column
+}
+
+type ReadTableReturnType struct {
+	TableMetaData TableMetaData
+	Rows          [][]any
 }

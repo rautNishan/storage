@@ -28,11 +28,13 @@ func GetTable(tname string) (*Table, error) {
 		return pgAttributeTable, nil
 	}
 
-	pgClassData, err := pgClassTable.readPgClassTable()
+	pgClassValue, err := readTable(int(internal.PgClassOid))
 	if err != nil {
 		return nil, err
 	}
-	fmt.Printf("This is pg class data: %v", pgClassData)
+	fmt.Printf("Values: %v\n", pgClassValue)
+	relationPosition := pgClassValue.TableMetaData.Name
+	// cols := pgClassValue[0]
 	return &Table{}, nil
 }
 
@@ -81,8 +83,9 @@ func GetPgAttributeTable() *Table {
 	}
 }
 
-func (t *Table) getPgClassRows() ([][]any, error) {
+func getPgClassRows() ([][]any, error) {
 	var rows [][]any
+	t := GetPgClassTable()
 	p, err := t.GetPage()
 	if err != nil {
 		return nil, err
@@ -98,8 +101,9 @@ func (t *Table) getPgClassRows() ([][]any, error) {
 	return rows, nil
 }
 
-func (t *Table) getPgAttributeRow() ([][]any, error) {
+func getPgAttributeRow() ([][]any, error) {
 	var rows [][]any
+	t := GetPgAttributeTable()
 	p, err := t.GetPage()
 	if err != nil {
 		return nil, err
@@ -115,36 +119,48 @@ func (t *Table) getPgAttributeRow() ([][]any, error) {
 	return rows, nil
 }
 
-func (t *Table) readPgClassTable() ([][]any, error) {
+// func (t *Table) readPgClassTable() ([][]any, error) {
 
-}
+// }
 
-func (t *Table) readTable(toid int) ([][]any, error) {
-	pgClassRow, err := t.getPgClassRows()
+func readTable(toid int) (*internal.ReadTableReturnType, error) {
+	pgClassRow, err := getPgClassRows()
 	if err != nil {
 		return nil, err
 	}
-	PgAttributeRow, err := t.getPgAttributeRow()
+	PgAttributeRow, err := getPgAttributeRow()
 	if err != nil {
 		return nil, err
 	}
-	fmt.Printf("This is row from pg class: %v\n", pgClassRow)
 	fmt.Printf("This is row from pg attribute: %v\n", PgAttributeRow)
 	//First index will always return col
-	var tableCols [][]any
+
+	var tableMetaData internal.TableMetaData
 	for _, cols := range PgAttributeRow {
 		if cols[0].(int32) == int32(toid) {
-			tableCols = append(tableCols, cols)
+			tableMetaData.Columns = append(tableMetaData.Columns, internal.Column{
+				Type:     internal.ColType(cols[2].(int32)),
+				Name:     cols[1].(string),
+				Position: cols[3].(int32),
+			})
 		}
 	}
-	names := make([]string, len(tableCols))
-	for _, col := range tableCols {
-		name := col[1].(string)
-		position := col[3].(int32) // starts at 1
-		names[position-1] = name   // slices start at 0
+	fmt.Printf("This is table metadata: %v\n", tableMetaData)
+	var tableRows [][]any
+	for _, row := range pgClassRow {
+		if row[0].(int32) == int32(toid) {
+			tableRows = append(tableRows, row)
+			break //Because pg class contains only one info per table
+		}
 	}
-
-	return nil, nil
+	if len(tableRows) > 0 && len(tableRows[0]) != len(tableMetaData.Columns) {
+		return nil, fmt.Errorf("Col does not match with rows")
+	}
+	var returnValue internal.ReadTableReturnType
+	returnValue.TableMetaData = tableMetaData
+	returnValue.Rows = tableRows
+	// fmt.Printf("Values: %v\n", returnValue)
+	return &returnValue, nil
 }
 
 func RelationPath(dataDir string, dbOid, relOid uint32) string {
