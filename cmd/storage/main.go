@@ -27,7 +27,7 @@ func main() {
 
 	// printTable("pg_class", columnNames(pgAttributeRows, internal.PgClassOid), pgClassRows)
 	// printTable("pg_attribute", columnNames(pgAttributeRows, internal.PgAttributeOid), pgAttributeRows)
-	t, err := table.GetTable("hehe")
+	t, err := table.GetTable("pg_class")
 	if err != nil {
 		log.Fatal(err)
 	}

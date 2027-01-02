@@ -172,8 +172,14 @@ func TestDecodeRow_Errors(t *testing.T) {
 // Rows don't store column names, so swapping two columns of the same type
 // can't be detected: decoding succeeds with the values under the wrong names.
 func TestDecodeRow_SameTypeSwapIsSilent(t *testing.T) {
-	written := internal.TableMetaData{Name: "t", Columns: []internal.Column{{internal.TypeText, "relname"}, {internal.TypeText, "relkind"}}}
-	swapped := internal.TableMetaData{Name: "t", Columns: []internal.Column{{internal.TypeText, "relkind"}, {internal.TypeText, "relname"}}}
+	written := internal.TableMetaData{Name: "t", Columns: []internal.Column{
+		{Type: internal.TypeText, Name: "relname"},
+		{Type: internal.TypeText, Name: "relkind"},
+	}}
+	swapped := internal.TableMetaData{Name: "t", Columns: []internal.Column{
+		{Type: internal.TypeText, Name: "relkind"},
+		{Type: internal.TypeText, Name: "relname"},
+	}}
 
 	got, err := DecodeRow(swapped, mustEncode(t, written, []any{"pg_class", "r"}))
 	if err != nil {
